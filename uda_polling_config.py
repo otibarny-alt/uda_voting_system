@@ -16,8 +16,13 @@ def validate_training_settings(database_setting, peer_setting):
     operational = conninfo_to_dict(require_setting(database_setting))
     register = conninfo_to_dict(require_setting("MASTER_REGISTER_DATABASE_URL"))
     operational_name = operational.get("dbname", "")
-    if not operational_name.startswith("uda_training") or operational_name == register.get("dbname"):
-        raise RuntimeError("Use a dedicated uda_training PostgreSQL database for UDA operations.")
+    valid_operations_name = (
+        operational_name == "uda_database_system"
+        or operational_name == "uda_training"
+        or operational_name.startswith("uda_training_")
+    )
+    if not valid_operations_name or operational_name == register.get("dbname"):
+        raise RuntimeError("Use the dedicated UDA operations database, separate from the staging register.")
     if require_setting("ELECTION_ID") != "UDA_INTERNAL_NOMINATIONS_TRAINING":
         raise RuntimeError("The UDA training election ID is required.")
     peer = urlsplit(require_setting(peer_setting))
