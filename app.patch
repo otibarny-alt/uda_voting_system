@@ -1,0 +1,11 @@
+--- a/app.py
++++ b/app.py
+@@ -9308,7 +9308,7 @@
+        request_id=int(cur.fetchone()["id"])
+       conn.commit()
+      approval_target=approve_membership_request(request_id,"automatic membership registration")
+-     serial_note=(" Your voter serial number is "+submitted["serial_no"]+".") if request_type=="new" else ""
++     serial_note=" Use your station’s ID-to-Serial Lookup to obtain your UDA voter serial." if request_type=="new" else ""
+      destination=("active voters register" if approval_target=="postgresql_master_register" else "voters register")
+      session["membership_message"]="Your voter details were saved and are now active in the "+destination+"."+serial_note
+      return redirect(url_for("membership_application"))
