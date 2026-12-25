@@ -1,0 +1,273 @@
+<!doctype html><link rel=stylesheet href=/static/style.css><script src="/static/terminal_lease.js" defer></script><meta name=viewport content="width=device-width,initial-scale=1">
+{% set station_method=(agent_access or {}).get('voting_method') %}
+<header><b>Voting Stream Control</b>{% if station_method=='electronic' %}<a href="/">Training ballot</a>{% endif %}</header><div class=demo>TRAINING / SIMULATION ONLY</div>
+<div class=wrap>
+<div class="odm-screen-header project-screen-brand">
+ <img src="/static/odm_screen_header.png" alt="Orange Democratic Movement" class="odm-screen-header-image">
+</div>
+<div class=card>
+{% if station_method %}<p><strong>{{ 'PAPER VOTING ONLY' if station_method=='paper' else 'ELECTRONIC VOTING ONLY' }}</strong></p>{% endif %}
+{% if post_reset_new_stream_locked %}
+<div class="pre-opening-ribbon">Voting Control</div>
+{% else %}
+<div class="pre-opening-ribbon">Pre-Opening Control</div>
+{% endif %}
+{% if terminal_lock %}
+<div class="terminal-lock-banner">
+{% if reset_required %}
+<b>PREVIOUS TERMINAL ASSIGNMENT DETECTED — RESET REQUIRED</b><br>
+This terminal is <b>not yet locked for voting</b>. Reset the terminal first, then select and open the new voting stream.
+{% else %}
+<b>THIS TERMINAL IS LOCKED</b><br>
+The polling-station stream is centrally reserved to this device. Another device cannot unlock, close, reset, or take over this lock.
+{% endif %}
+</div>
+{% if station_method=="electronic" and row and row["opened_at"] and not row["closed_at"] and not reset_required %}
+<div class="terminal-reset-form">
+ <a href="/" class="reset-terminal-btn reset-terminal-button training-ballot-after-reset"
+    onclick="this.classList.add('reset-clicked')">Proceed to Training Ballot</a>
+</div>
+{% endif %}
+{% if (terminal_lock_vote_count == 0 or (row and row["closed_at"])) and not post_reset_new_stream_locked %}
+<form method="post" action="/terminal/reset" class="terminal-reset-form"
+      onsubmit="return confirm('Reset this terminal and choose a different polling station/stream?');">
+ <button type="submit" class="reset-terminal-btn reset-terminal-button"
+         onclick="this.classList.add('reset-clicked')">Reset Terminal for New Stream</button>
+</form>
+{% elif row and not (row["opened_at"] and not row["closed_at"] and not reset_required) %}
+<p class="reset-blocked"><b>Reset unavailable:</b> this open stream already has simulated votes.
+ <a href="#close-stream-control">Go to Close Voting Stream</a>, complete the closing process and tallies, then reset the terminal.</p>
+{% endif %}
+{% endif %}
+{% if error %}<div class=vote-error>{{error}}</div>{% endif %}
+{% if reopened_notice %}<div class="vote-success admin-reopen-success">{{reopened_notice}}</div>{% endif %}
+{% if not row and terminal_lock %}
+<div class="terminal-lock-banner">
+ <b>RESTORING THIS TERMINAL'S STREAM</b><br>
+ The central station assignment and votes remain preserved. Refresh this page to restore the polling station, stream and closing controls.
+</div>
+<p><a class="reset-terminal-btn" href="{{ url_for('stream_control') }}">Refresh and Restore Stream</a></p>
+{% elif not row and not terminal_lock %}
+{% if agent_access %}<div class="terminal-lock-banner"><b>AUTHENTICATED VOTING TERMINAL</b><br>Terminal ID {{agent_access.agent_id}} is authorized only for <b>{{agent_access.poll_station}} — {{agent_access.stream}}</b>.</div>{% endif %}
+<p><b>Before voting starts:</b> the system reads the authoritative central records and stores the exact number of completed voters already present in this polling-station stream. The printed opening report will clearly state whether the opening was clean-zero or contained pre-existing votes.</p>
+<form method=post action=/stream/open id=streamOpenForm>
+<input type="hidden" name="opening_lat" id="opening_lat">
+<input type="hidden" name="opening_lon" id="opening_lon">
+<input type="hidden" name="opening_accuracy" id="opening_accuracy">
+<input type="hidden" name="poll_station_code" id="poll_station_code">
+<div id="opening_gps_status" class="gps-open-status">GPS not yet captured.</div>
+{% if agent_access %}
+<input type="hidden" name="county" value="{{agent_access.county}}">
+<input type="hidden" name="constituency" value="{{agent_access.constituency}}">
+<input type="hidden" name="ward" value="{{agent_access.ward}}">
+<input type="hidden" name="poll_station" value="{{agent_access.poll_station}}">
+<input type="hidden" name="stream" value="{{agent_access.stream}}">
+<script>document.getElementById('poll_station_code').value={{agent_access.poll_station_code|tojson}};</script>
+<div class=control-grid>
+ <div><label>County</label><b>{{agent_access.county}}</b></div>
+ <div><label>Constituency</label><b>{{agent_access.constituency}}</b></div>
+ <div><label>Ward</label><b>{{agent_access.ward}}</b></div>
+ <div><label>Polling Station</label><b>{{agent_access.poll_station}}</b></div>
+ <div><label>Stream</label><b>{{agent_access.stream}}</b></div>
+</div>
+{% else %}
+<div class=control-grid>
+ <div><label>County</label><select id=sc_county name=county required><option value="">Select County</option></select></div>
+ <div><label>Constituency</label><select id=sc_constituency name=constituency required disabled><option value="">Select Constituency</option></select></div>
+ <div><label>Ward</label><select id=sc_ward name=ward required disabled><option value="">Select Ward</option></select></div>
+ <div><label>Polling Station</label><select id=sc_station name=poll_station required disabled><option value="">Select Polling Station</option></select></div>
+ <div><label>Stream</label><select id=sc_stream name=stream required disabled><option value="">Select Stream</option></select></div>
+</div>
+{% endif %}
+<p>Scheduled opening: <b>{{open_time or "Not configured"}}</b> &nbsp; Official closing: <b>{% if agent_access and agent_access.voting_method == 'electronic' %}7:00 p.m. Kenya time (automatic){% else %}{{ official_close_time or 'See closing instructions' }}{% endif %}</b></p>
+<div class="open-stream-submit-row"><button type="button" id="open_stream_btn" class="open-stream-submit-btn">Capture Opening Snapshot & Open Stream</button></div></form>
+<script>
+const $=id=>document.getElementById(id);
+function fill(sel,rows,placeholder){
+ sel.innerHTML='<option value="">'+placeholder+'</option>';
+ rows.forEach(r=>{const o=document.createElement('option');o.value=r.name;o.textContent=r.label||r.name;if(r.poll_station_code)o.dataset.pollStationCode=r.poll_station_code;sel.appendChild(o)});
+ sel.disabled=false;
+}
+function resetSelect(sel,placeholder){ sel.innerHTML='<option value="">'+placeholder+'</option>'; sel.disabled=true; }
+async function loadLevel(level,parent=''){
+ const url='/api/hierarchy?level='+encodeURIComponent(level)+(parent?'&parent='+encodeURIComponent(parent):'');
+ const r=await fetch(url,{cache:'force-cache'});
+ if(!r.ok) throw new Error('Hierarchy request failed');
+ const d=await r.json();
+ return d.rows||[];
+}
+
+{% if not agent_access %}
+// Load only 47 counties first instead of downloading the entire national
+// hierarchy. Each lower level is fetched only after its parent is selected.
+loadLevel('counties').then(rows=>fill($('sc_county'),rows,'Select County')).catch(()=>{
+ $('sc_county').innerHTML='<option value="">Unable to load counties — refresh page</option>';
+});
+$('sc_county').onchange=async function(){
+ resetSelect($('sc_constituency'),'Loading Constituencies…');
+ resetSelect($('sc_ward'),'Select Ward'); resetSelect($('sc_station'),'Select Polling Station'); resetSelect($('sc_stream'),'Select Stream');
+ if(!this.value){ resetSelect($('sc_constituency'),'Select Constituency'); return; }
+ try{ fill($('sc_constituency'),await loadLevel('constituencies',this.value),'Select Constituency'); }
+ catch(e){ resetSelect($('sc_constituency'),'Unable to load constituencies'); }
+};
+$('sc_constituency').onchange=async function(){
+ resetSelect($('sc_ward'),'Loading Wards…'); resetSelect($('sc_station'),'Select Polling Station'); resetSelect($('sc_stream'),'Select Stream');
+ if(!this.value){ resetSelect($('sc_ward'),'Select Ward'); return; }
+ try{ fill($('sc_ward'),await loadLevel('wards',this.value),'Select Ward'); }
+ catch(e){ resetSelect($('sc_ward'),'Unable to load wards'); }
+};
+$('sc_ward').onchange=async function(){
+ resetSelect($('sc_station'),'Loading Polling Stations…'); resetSelect($('sc_stream'),'Select Stream');
+ if(!this.value){ resetSelect($('sc_station'),'Select Polling Station'); return; }
+ try{ fill($('sc_station'),await loadLevel('stations',this.value),'Select Polling Station'); }
+ catch(e){ resetSelect($('sc_station'),'Unable to load polling stations'); }
+};
+$('sc_station').onchange=async function(){
+ resetSelect($('sc_stream'),'Loading Streams…');
+ $('poll_station_code').value=this.selectedOptions[0]?.dataset.pollStationCode||'';
+ if(!this.value){ resetSelect($('sc_stream'),'Select Stream'); return; }
+ try{ fill($('sc_stream'),await loadLevel('streams',this.value),'Select Stream'); }
+ catch(e){ resetSelect($('sc_stream'),'Unable to load streams'); }
+};
+{% endif %}
+
+const openBtn=document.getElementById('open_stream_btn');
+if(openBtn){
+ openBtn.addEventListener('click',()=>{
+   openBtn.classList.add('selected');
+   const form=document.getElementById('streamOpenForm');
+   const status=document.getElementById('opening_gps_status');
+   if(!form.reportValidity()){ openBtn.classList.remove('selected'); return; }
+   if(!navigator.geolocation){
+     status.textContent='GPS unavailable in this browser. Stream not opened.';
+     openBtn.classList.remove('selected');
+     return;
+   }
+   openBtn.disabled=true;
+   status.textContent='Capturing current laptop/device GPS…';
+   navigator.geolocation.getCurrentPosition(
+     pos=>{
+       document.getElementById('opening_lat').value=pos.coords.latitude.toFixed(7);
+       document.getElementById('opening_lon').value=pos.coords.longitude.toFixed(7);
+       document.getElementById('opening_accuracy').value=pos.coords.accuracy.toFixed(1);
+       status.textContent='GPS captured. Opening stream…';
+       form.submit();
+     },
+     err=>{
+       let msg='GPS could not be captured.';
+       if(err.code===1) msg='Location permission denied. Allow Location for this site, then try again.';
+       else if(err.code===2) msg='Current GPS position unavailable. Check device location services.';
+       else if(err.code===3) msg='GPS request timed out. Try again.';
+       status.textContent=msg;
+       openBtn.disabled=false;
+       openBtn.classList.remove('selected');
+     },
+     {enableHighAccuracy:true,timeout:20000,maximumAge:0}
+   );
+ });
+}
+</script>
+{% else %}
+<p><b>Polling Station:</b> {{row["poll_station"]}} &nbsp; <b>Stream:</b> {{row["stream"]}}</p>
+{% set opening_precast = row["opening_precast_voters"] or 0 %}<p class=clean-check>{% if opening_precast == 0 %}✓ PRE-OPENING CHECK: 0 PRE-EXISTING VOTERS — SYSTEM CLEAN{% else %}⚠ PRE-OPENING CHECK: {{ opening_precast }} PRE-EXISTING VOTER{{ '' if opening_precast == 1 else 'S' }} — NOT A CLEAN OPENING{% endif %}</p>
+<p><b>Opened:</b> {{row["opened_at"]}}<br><b>Closed:</b> {{row["closed_at"] or "Still open"}}</p>
+{% if row and not row["closed_at"] %}
+ <div class="close-control-panel" id="close-stream-control">
+  {% if owns_current_stream and can_close_now %}
+   <style>
+    #close-stream-dialog{box-sizing:border-box;width:min(480px,calc(100% - 32px));padding:24px;border:1px solid #d1d8e0;border-top:5px solid #f58220;border-radius:14px;color:#172434;background:#fff;box-shadow:0 12px 40px #17243433}
+    #close-stream-dialog::backdrop{background:#1724348c}
+    #close-stream-dialog h2{margin:0 0 12px}
+    #close-stream-dialog p{line-height:1.5}
+    #close-stream-dialog .close-dialog-stream{padding:10px 12px;background:#fff4e7;border-radius:8px;overflow-wrap:anywhere}
+    #close-stream-dialog .close-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px}
+    #close-stream-dialog button{width:auto;margin:0;padding:10px 14px;border-radius:7px;font-weight:700}
+    #keep-stream-open{background:#fff;color:#172434;border:1px solid #768499}
+    #confirm-stream-close{background:#9b3419;color:#fff;border:1px solid #9b3419}
+   </style>
+   <form method="post" action="/stream/close" class="close-stream-form" id="close-voting-stream-form">
+    <input type=hidden name=poll_station value="{{row['poll_station']}}">
+    <input type=hidden name=stream value="{{row['stream']}}">
+    <label for="close_terminal_password"><b>Voting Terminal Password</b></label>
+    <input id="close_terminal_password" name="terminal_password" type="password"
+           autocomplete="off" required placeholder="Enter terminal login password">
+    <button type="submit" class="close-stream-btn">Close Voting Stream</button>
+   </form>
+   <dialog id="close-stream-dialog" aria-labelledby="close-stream-title" aria-describedby="close-stream-description">
+    <h2 id="close-stream-title">Close this voting stream?</h2>
+    <p class="close-dialog-stream"><strong>{{ row["stream"] }}</strong><br>{{ row["poll_station"] }}</p>
+    <p id="close-stream-description">Voting will stop for this stream. Only an authorised administrator can reopen it if more eligible voters need to vote.</p>
+    <div class="close-dialog-actions">
+     <button type="button" id="keep-stream-open" autofocus>Keep Voting Open</button>
+     <button type="button" id="confirm-stream-close">Close Voting Stream</button>
+    </div>
+   </dialog>
+   <script>
+   (() => {
+    const form = document.getElementById('close-voting-stream-form');
+    const dialog = document.getElementById('close-stream-dialog');
+    let confirmed = false;
+    form.addEventListener('submit', event => {
+     if (confirmed) return;
+     event.preventDefault();
+     dialog.showModal();
+    });
+    dialog.querySelector('#keep-stream-open').addEventListener('click', () => dialog.close());
+    dialog.querySelector('#confirm-stream-close').addEventListener('click', () => {
+     dialog.close();
+     confirmed = true;
+     try {
+      form.requestSubmit();
+     } finally {
+      confirmed = false;
+     }
+    });
+   })();
+   </script>
+   <div class="close-help active-close-help">
+    Official closing time has been reached. The stream remains open until the correct Voting Terminal password is provided. Closing stops voting and opens paper-vote entry. Only an authenticated administrator can reopen this training stream later.
+   </div>
+  {% else %}
+   <div class="close-stream-form">
+    <button type="button" class="close-stream-btn close-stream-btn-disabled" disabled aria-disabled="true">
+     Close Voting Stream
+    </button>
+   </div>
+   <div class="closing-time-lock">
+    {% if not owns_current_stream %}
+     <b>Closing is protected:</b> only the device that owns this polling-station stream may close it.
+    {% elif not can_close_now %}
+     <b>Closing button will activate at {{official_close_time}}.</b><br>
+     Voting remains open and the stream stays locked for subsequent voters until then.
+    {% endif %}
+   </div>
+  {% endif %}
+ </div>
+{% elif row and row["closed_at"] %}
+ <div class="stream-permanently-closed">
+  <b>VOTING STREAM CLOSED</b><br>
+  Voting is stopped for this stream. Existing simulated votes remain preserved.
+ </div>
+ {% if stream_admin_logged_in %}
+ <div class="admin-reopen-panel">
+   <form method="post" action="/stream/admin-reopen"
+         onsubmit="return confirm('ADMIN OVERRIDE: Reopen this closed training stream so additional eligible voters can continue? Existing votes will be preserved.');">
+    <input type="hidden" name="csrf_token" value="{{ session.get('data_files_csrf', '') }}">
+    <input type="hidden" name="poll_station" value="{{row['poll_station']}}">
+    <input type="hidden" name="stream" value="{{row['stream']}}">
+    <input type="hidden" name="session_date" value="{{row['session_date']}}">
+    <button type="submit" class="admin-reopen-btn">Admin Reopen Voting Stream</button>
+   </form>
+   <div class="admin-reopen-help"><b>Administrator override:</b> reopening preserves all existing votes and permits additional eligible voters to continue.</div>
+ </div>
+ {% endif %}
+ <div class="closed-tally-action">
+  {% if station_method=='paper' %}
+  <a class="closed-tally-btn" href="{{ url_for('paper_tally') }}">Submit Paper Ballot Tallies</a>
+  {% elif station_method=='electronic' %}
+  <a class="closed-tally-btn" href="{{ url_for('tallies') }}">View Electronic Tallies</a>
+  {% endif %}
+ </div>
+{% endif %}
+<p><a target="_blank" rel="noopener" href="/stream/report?poll_station={{row['poll_station']|urlencode}}&stream={{row['stream']|urlencode}}">View / Print Opening Report</a> <small>(opens in a new tab)</small></p>
+{% endif %}</div></div>

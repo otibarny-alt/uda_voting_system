@@ -1,0 +1,103 @@
+<!doctype html>
+<link rel=stylesheet href=/static/style.css>
+<script src="/static/terminal_lease.js" defer></script>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<style>
+.voter-confirm-title{text-align:center;font-size:34px;line-height:1.2;margin:6px 0 14px;font-weight:900}
+.voter-confirm-message{text-align:center;font-size:24px;line-height:1.35;margin:0 0 24px;font-weight:800;color:#172033}
+.passport-only-photo{display:flex;justify-content:center}.passport-only-photo .photo-card{width:min(100%,520px)}
+@media(max-width:650px){.voter-confirm-title{font-size:30px}.voter-confirm-message{font-size:21px}}
+</style>
+<body class="voting-terminal-screen"><header><b>Training E-Ballot Prototype</b></header>
+<div class=demo>TRAINING / SIMULATION ONLY — not official voting.</div>
+<div class=wrap>
+<div class="odm-screen-header project-screen-brand">
+ <img src="/static/odm_screen_header.png" alt="Orange Democratic Movement" class="odm-screen-header-image">
+</div>
+
+ <div class=card>
+  <h2 class="voter-confirm-title">Verify the Voter</h2>
+  <p class="voter-confirm-message">Confirm that This is You</p>
+  {% if entrance_approval_confirmed and entrance_approval %}
+  <div class="entrance-approval-confirmed">
+   <div class="entrance-approval-title">✓ VOTER PASSED ENTRANCE VERIFICATION</div>
+   <div>This voter was positively identified and approved to proceed.</div>
+   <div class="entrance-approval-details">
+    <span><b>Approved by:</b> {{ entrance_approval.approved_by }}</span>
+    <span><b>Approved at:</b> {{ entrance_approval.approved_at }}</span>
+    <span><b>Approved station:</b> {{ entrance_approval.polling_station }}</span>
+   </div>
+  </div>
+  {% else %}
+  <div class="station-mismatch">✕ ENTRANCE VERIFICATION NOT CONFIRMED — BALLOT ACCESS DENIED</div>
+  {% endif %}
+
+  <div class="photo-verify-grid passport-only-photo">
+   <div class="photo-card">
+    <h3>Passport Photo</h3>
+    {% if member.passport_photo_name %}
+     <img class="zoomable-member-photo" src="/membership-photo/{{member.submission_id}}/passport" alt="Passport Photo" tabindex="0" role="button" aria-label="Zoom Passport Photo" onclick="openPhotoZoom(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openPhotoZoom(this);}">
+    {% else %}
+     <div class=photo-missing>Passport photo not available in this membership record.</div>
+    {% endif %}
+   </div>
+  </div>
+
+  {% if error %}<div class="station-mismatch">{{error}}</div>{% endif %}
+
+  {% if station_match %}
+  <div class="station-match">
+   ✓ POLLING STATION MATCH CONFIRMED
+  </div>
+  {% else %}
+  <div class="station-mismatch">
+   ✕ POLLING STATION MISMATCH — VOTING DISALLOWED<br>
+   ODM station: <b>{{member.polling_station_label or member.polling_station_key or "Not available"}}</b><br>
+   Current voting station: <b>{{geo.poll_station}}</b>
+  </div>
+  {% endif %}
+
+  <div class="identity-warning">
+   Continue only after the officer has visually confirmed that this is You.
+  </div>
+
+  <div class=actions>
+   <form method=post action=/membership/cancel><button class=secondary type=submit>Cancel / Different Voter</button></form>
+   {% if station_match and entrance_approval_confirmed and entrance_approval %}
+   <form method=post action=/membership/confirm><button type=submit>Identity Confirmed — Continue to Vote</button></form>
+   {% else %}
+   <button type=button disabled>Voting Not Allowed at This Station</button>
+   {% endif %}
+  </div>
+ </div>
+</div>
+
+<div id="member-photo-lightbox" class="member-photo-lightbox" aria-hidden="true" onclick="closePhotoZoom(event)">
+ <button type="button" class="member-photo-lightbox-close" aria-label="Close enlarged photo" onclick="closePhotoZoom(event,true)">×</button>
+ <img id="member-photo-lightbox-image" src="" alt="Enlarged member photo">
+ <div id="member-photo-lightbox-caption" class="member-photo-lightbox-caption"></div>
+</div>
+<script>
+function openPhotoZoom(img){
+ const box=document.getElementById('member-photo-lightbox');
+ const big=document.getElementById('member-photo-lightbox-image');
+ const cap=document.getElementById('member-photo-lightbox-caption');
+ big.src=img.src;
+ big.alt=img.alt;
+ cap.textContent=img.alt;
+ box.classList.add('is-open');
+ box.setAttribute('aria-hidden','false');
+ document.body.classList.add('photo-zoom-open');
+}
+function closePhotoZoom(event,force){
+ const box=document.getElementById('member-photo-lightbox');
+ if(!force && event && event.target!==box) return;
+ box.classList.remove('is-open');
+ box.setAttribute('aria-hidden','true');
+ document.body.classList.remove('photo-zoom-open');
+}
+document.addEventListener('keydown',function(event){
+ if(event.key==='Escape') closePhotoZoom(null,true);
+});
+</script>
+</body>
