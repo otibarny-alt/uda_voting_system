@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+ <base target="_blank">
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>Admin Data Files</title>
  <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
@@ -24,7 +25,7 @@
   <a href="/">Training Ballot</a>
   <a href="/report-repository">Report Repository</a>
   <a href="{{ url_for('admin_party_branding') }}">Party Branding</a>
-  <form method="post" action="{{ url_for('repository_admin_logout') }}"><button type="submit" class="repo-admin-link">Admin Logout</button></form>
+  <form target="_self" method="post" action="{{ url_for('repository_admin_logout') }}"><button type="submit" class="repo-admin-link">Admin Logout</button></form>
  </nav>
 </header>
 <main class="data-admin">
@@ -80,7 +81,7 @@
       <td>{{ item['stream']|replace('_',' ')|title }}</td>
       <td>{{ item['closed_at'] }}</td>
       <td>
-       <form method="post" action="{{ url_for('admin_reopen_stream') }}" onsubmit="return confirm('ADMIN OVERRIDE: Reopen this closed training stream? Existing votes will be preserved.');">
+       <form target="_self" method="post" action="{{ url_for('admin_reopen_stream') }}" onsubmit="return confirm('ADMIN OVERRIDE: Reopen this closed training stream? Existing votes will be preserved.');">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="from_admin_data_files" value="1">
         <input type="hidden" name="poll_station" value="{{ item['poll_station'] }}">
@@ -142,10 +143,10 @@
   {% if master_import_state.error %}<div class="data-message data-error">Latest import failed: {{ master_import_state.error }}</div>{% endif %}
   {% if master_import_state.running %}<div class="data-warning"><b>Import running:</b> {{ master_import_state.message }} Started {{ master_import_state.started_at }}. Reload the page to refresh the batch counts.</div>{% elif master_import_state.message %}<div class="data-message data-success">{{ master_import_state.message }}</div>{% endif %}
   <div class="verification-admin-actions">
-   <form method="post" action="{{ url_for('admin_master_register_schema') }}" onsubmit="return confirm('Run the safe PostgreSQL schema migration now? Existing master-register data will not be deleted.');">
+   <form target="_self" method="post" action="{{ url_for('admin_master_register_schema') }}" onsubmit="return confirm('Run the safe PostgreSQL schema migration now? Existing master-register data will not be deleted.');">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="master-action" type="submit" {% if not master_register_configured %}disabled{% endif %}>Run Schema Migration</button>
    </form>
-   <form method="post" action="{{ url_for('admin_master_register_import') }}" onsubmit="return confirm('Download the current Kobo membership CSV and stage it as a replacement master-register batch? The active register will remain unchanged until validation succeeds and you activate the batch.');">
+   <form target="_self" method="post" action="{{ url_for('admin_master_register_import') }}" onsubmit="return confirm('Download the current Kobo membership CSV and stage it as a replacement master-register batch? The active register will remain unchanged until validation succeeds and you activate the batch.');">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="master-action" type="submit" {% if not master_register_configured or master_import_state.running %}disabled{% endif %}>Import Current Kobo CSV</button>
    </form>
   </div>
@@ -158,7 +159,7 @@
    <tbody>{% for batch in master_batches %}<tr>
     <td>{{ batch.started_at }}</td><td>{{ batch.filename }}</td><td><span class="status-pill status-{{ batch.status }}">{{ batch.status }}</span></td>
     <td>{{ "{:,}".format(batch.staged_rows or 0) }}</td><td>{{ "{:,}".format(batch.valid_rows or 0) }}</td><td>{{ "{:,}".format(batch.rejected_rows or 0) }}</td><td>{{ "{:,}".format(batch.promoted_rows or 0) }}</td>
-    <td>{% if batch.status == 'STAGED' and (batch.rejected_rows or 0) == 0 %}<form method="post" action="{{ url_for('admin_master_register_promote',batch_id=batch.batch_id) }}" onsubmit="return confirm('Activate this validated batch as the master voters register? For a replacement import, records absent from this batch will become inactive.');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="master-action" type="submit">Activate Register</button></form>{% elif batch.status == 'STAGED' %}<b>Correct rejected rows</b>{% else %}—{% endif %}</td>
+    <td>{% if batch.status == 'STAGED' and (batch.rejected_rows or 0) == 0 %}<form target="_self" method="post" action="{{ url_for('admin_master_register_promote',batch_id=batch.batch_id) }}" onsubmit="return confirm('Activate this validated batch as the master voters register? For a replacement import, records absent from this batch will become inactive.');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="master-action" type="submit">Activate Register</button></form>{% elif batch.status == 'STAGED' %}<b>Correct rejected rows</b>{% else %}—{% endif %}</td>
    </tr>{% endfor %}</tbody>
   </table></div>
   {% elif show_master_batches and master_register_configured and not master_register_error %}<div class="closed-stream-empty" style="margin-top:16px">No master-register import batches have been created yet.</div>{% endif %}
@@ -240,7 +241,7 @@
  <section class="data-panel">
   <h3>{{ file.label }}</h3>
   <div class="data-current"><b>Current file:</b> {{ file.filename }}<small>{% if file.remote %}Location: Kobo project media &nbsp;·&nbsp; {{ file.modified }}{% else %}Size: {{ "%.2f"|format(file.size / 1048576) }} MB &nbsp;·&nbsp; Last modified: {{ file.modified }}{% endif %}</small></div>
-  <form class="data-upload" method="post" enctype="multipart/form-data" onsubmit="return confirm('Replace {{ file.filename|e }} with the selected validated CSV?{% if file.remote %} This updates the Membership Registration project in Kobo.{% endif %}');">
+  <form target="_self" class="data-upload" method="post" enctype="multipart/form-data" onsubmit="return confirm('Replace {{ file.filename|e }} with the selected validated CSV?{% if file.remote %} This updates the Membership Registration project in Kobo.{% endif %}');">
    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
    <input type="hidden" name="file_type" value="{{ file.key }}">
    <label for="csv-{{ file.key }}"><b>Select replacement {{ file.filename }}</b></label>
@@ -280,7 +281,7 @@
    <div class="phone-progress-label"><span id="phone-progress-phase">{{ phone_backfill_state.phase|replace('_',' ')|title }}</span><span id="phone-progress-percent">{{ phone_backfill_state.progress or 0 }}%</span></div>
    <div class="phone-progress-message" id="phone-progress-message">{{ phone_backfill_state.message or 'Ready to permanently fill missing phone numbers.' }}</div>
   </div>
-  <form method="post" action="{{ url_for('admin_backfill_test_phones') }}" onsubmit="return confirm('Fill every blank test phone field in PostgreSQL and Kobo using 07 + National ID? Existing phone numbers will not be changed.');">
+  <form target="_self" method="post" action="{{ url_for('admin_backfill_test_phones') }}" onsubmit="return confirm('Fill every blank test phone field in PostgreSQL and Kobo using 07 + National ID? Existing phone numbers will not be changed.');">
    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
    <button class="master-action" id="phone-backfill-button" type="submit" {% if phone_backfill_state.running or not master_register_configured %}disabled{% endif %}>Permanently Fill Missing Test Phones</button>
   </form>
