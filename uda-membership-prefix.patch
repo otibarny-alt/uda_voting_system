@@ -1,0 +1,25 @@
+--- a/app.py
++++ b/app.py
+@@ -7086,5 +7086,5 @@
+    if master_register.configured():
+     if request_row["request_type"]=="new":
+-     updates["odm_membership_no"]=active_party_brand()["membership_prefix"]+request_row["national_id"]
++     updates["odm_membership_no"]="UDA"+request_row["national_id"]
+     master_register.apply_membership_change(
+      request_row["national_id"],request_row["request_type"],updates,request_id=request_id)
+@@ -7108,5 +7108,5 @@
+    rows=[]; matched=False; national_id=request_row["national_id"]
+    if request_row["request_type"]=="new":
+-    updates["odm_membership_no"]=active_party_brand()["membership_prefix"]+national_id
++    updates["odm_membership_no"]="UDA"+national_id
+     if not str(updates.get("serial_no") or "").strip():
+      raise ValueError("This new membership request has no generated serial number.")
+@@ -9230,6 +9230,6 @@
+  values["gender"]=str(values.get("gender") or "").strip().upper()
+  values.setdefault("phone_no",session.get("membership_member_phone",""))
+- if not current:
+-  values["odm_membership_no"]=active_party_brand()["membership_prefix"]+national_id
++ # Derive the UDA number for new forms and imported legacy records.
++ values["odm_membership_no"]="UDA"+national_id
+  if request.method=="POST":
+   supplied=request.form.get("csrf_token","")
