@@ -4791,7 +4791,7 @@ def dashboard_election_aliases(election):
  return (election,)
 
 
-def _certified_dashboard_snapshot(election):
+def _certified_dashboard_snapshot(election, *, required=False):
  """Return the latest formal result for every submitted stream in one contest.
 
  A deposited closing report writes the final electronic + paper tally to
@@ -4872,7 +4872,7 @@ def _certified_dashboard_snapshot(election):
                 (list(aliases),list(aliases),list(aliases)))
     rows=list(cur.fetchall())
     if not rows:
-     return None
+     return ([], []) if required else None
     cur.execute("""WITH stream_versions AS (
                     SELECT session_date,election,county,constituency,ward,
                            poll_station,stream,MAX(certified_at) AS certified_at
@@ -4915,6 +4915,8 @@ def _certified_dashboard_snapshot(election):
     by_stream[key]=row
   return rows,list(by_stream.values())
  except Exception as exc:
+  if required:
+   raise
   app.logger.warning("Certified %s dashboard snapshot unavailable: %s",election,exc)
   return None
 
@@ -5286,10 +5288,10 @@ MCA_DASHBOARD_CACHE_SECONDS=max(30,int(os.getenv("MCA_DASHBOARD_CACHE_SECONDS","
 def _build_woman_rep_dashboard_payload():
  """Aggregate the anonymous Woman Representative simulation vote feed."""
  try:
-  persistent=persistent_woman_rep_dashboard_snapshot()
- except Exception as exc:
-  app.logger.warning("Persistent woman_rep dashboard snapshot unavailable; using local fallback: %s",exc)
-  persistent=None
+  persistent=_certified_dashboard_snapshot("woman_rep",required=True)
+ except Exception:
+  app.logger.exception("UDA certified Women Representative results unavailable")
+  raise
 
  if persistent is not None:
   rows,lock_rows=persistent
@@ -5401,7 +5403,7 @@ def _build_woman_rep_dashboard_payload():
  candidates=dashboard_candidate_catalog("woman_rep",candidate_totals,names,event_geo)
 
  return {
-  "source":"training_simulation",
+  "source":"uda_certified_closing_reports",
  "simulation_only":True,
  "election":"woman_rep",
   **dashboard_registered_metadata(),
@@ -5428,7 +5430,10 @@ def api_dashboard_woman_rep():
  cached=_WOMAN_REP_DASHBOARD_CACHE.get("payload")
  if cached is not None and now_ts-float(_WOMAN_REP_DASHBOARD_CACHE.get("at") or 0)<WOMAN_REP_DASHBOARD_CACHE_SECONDS:
   return jsonify(party_scoped_dashboard_payload(with_current_registered_metadata(cached),party_code))
- payload=_build_woman_rep_dashboard_payload()
+ try:
+  payload=_build_woman_rep_dashboard_payload()
+ except Exception:
+  return jsonify({"error":"UDA certified closing results are temporarily unavailable."}),503
  with _WOMAN_REP_DASHBOARD_CACHE_LOCK:
   _WOMAN_REP_DASHBOARD_CACHE["payload"]=payload
   _WOMAN_REP_DASHBOARD_CACHE["at"]=time.time()
@@ -9308,7 +9313,7 @@ def membership_application():
        request_id=int(cur.fetchone()["id"])
       conn.commit()
      approval_target=approve_membership_request(request_id,"automatic membership registration")
-     serial_note=" Use your station’s ID-to-Serial Lookup to obtain your UDA voter serial." if request_type=="new" else ""
+     serial_note=(" Your voter serial number is "+submitted["serial_no"]+".") if request_type=="new" else ""
      destination=("active voters register" if approval_target=="postgresql_master_register" else "voters register")
      session["membership_message"]="Your voter details were saved and are now active in the "+destination+"."+serial_note
      return redirect(url_for("membership_application"))
@@ -9763,7 +9768,8 @@ def api_voters_register_count():
  filters={key:(request.args.get(key) or "").strip()
           for key in ("county","constituency","ward","polling_station")}
  try:
-  registered_voters,stats=authoritative_voters_register_count(filters)
+  registered_voters=master_register.voters_register_count(filters)
+  stats={"source":"postgresql_uda_master_register","database_records":registered_voters,"csv_added":0}
   return jsonify({
    "ok":True,"registered_voters":to_int(registered_voters),
    "filters":filters,"source":stats.get("source"),
