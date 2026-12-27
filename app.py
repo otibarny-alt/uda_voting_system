@@ -5607,10 +5607,10 @@ def api_dashboard_governor():
  # Prefer the persistent anonymous PostgreSQL mirror so dashboard totals survive
  # Render deploys/restarts and reflect the current simulation across workers/devices.
  try:
-  persistent=persistent_gubernatorial_dashboard_snapshot()
- except Exception as exc:
-  app.logger.warning("Persistent dashboard snapshot unavailable; using local fallback: %s",exc)
-  persistent=None
+  persistent=_certified_dashboard_snapshot("governor",required=True)
+ except Exception:
+  app.logger.exception("UDA certified closing results unavailable")
+  return jsonify({"error":"UDA certified closing results are temporarily unavailable."}),503
 
  if persistent is not None:
   rows,lock_rows=persistent
@@ -5727,7 +5727,7 @@ def api_dashboard_governor():
  candidates=dashboard_candidate_catalog("governor",candidate_totals,names,event_geo)
 
  payload={
-  "source":"training_simulation",
+  "source":"uda_certified_closing_reports",
   "simulation_only":True,
   "election":"governor",
   **dashboard_registered_metadata(),
@@ -5763,10 +5763,10 @@ def api_dashboard_senator():
  # Prefer the persistent anonymous PostgreSQL mirror so dashboard totals survive
  # Render deploys/restarts and reflect the current simulation across workers/devices.
  try:
-  persistent=persistent_senatorial_dashboard_snapshot()
- except Exception as exc:
-  app.logger.warning("Persistent dashboard snapshot unavailable; using local fallback: %s",exc)
-  persistent=None
+  persistent=_certified_dashboard_snapshot("senator",required=True)
+ except Exception:
+  app.logger.exception("UDA certified closing results unavailable")
+  return jsonify({"error":"UDA certified closing results are temporarily unavailable."}),503
 
  if persistent is not None:
   rows,lock_rows=persistent
@@ -5883,7 +5883,7 @@ def api_dashboard_senator():
  candidates=dashboard_candidate_catalog("senator",candidate_totals,names,event_geo)
 
  payload={
-  "source":"training_simulation",
+  "source":"uda_certified_closing_reports",
   "simulation_only":True,
   "election":"senator",
   **dashboard_registered_metadata(),
@@ -5905,10 +5905,10 @@ def api_dashboard_senator():
 def _build_mna_dashboard_payload():
  """Aggregate the anonymous Member of National Assembly simulation vote feed."""
  try:
-  persistent=persistent_mna_dashboard_snapshot()
- except Exception as exc:
-  app.logger.warning("Persistent MNA dashboard snapshot unavailable; using local fallback: %s",exc)
-  persistent=None
+  persistent=_certified_dashboard_snapshot("mna",required=True)
+ except Exception:
+  app.logger.exception("UDA certified closing results unavailable")
+  raise
 
  if persistent is not None:
   rows,lock_rows=persistent
@@ -5996,7 +5996,7 @@ def _build_mna_dashboard_payload():
  event_geo={cid:{"county":candidate_counties.get(cid,""),"constituency":candidate_constituencies.get(cid,"")} for cid in set(names) | set(candidate_totals)}
  candidates=dashboard_candidate_catalog("mna",candidate_totals,names,event_geo)
  return {
-  "source":"training_simulation","simulation_only":True,"election":"mna",
+  "source":"uda_certified_closing_reports","simulation_only":True,"election":"mna",
   **dashboard_registered_metadata(),
   "candidates":candidates,"streams":list(streams.values()),
   "totals":{"registered_voters":authoritative_registered_total(),"candidate_selections":sum(candidate_totals.values()),"skipped":0,"participants":participants_total}
@@ -6013,7 +6013,10 @@ def api_dashboard_mna():
  cached=_MNA_DASHBOARD_CACHE.get("payload")
  if cached is not None and now_ts-float(_MNA_DASHBOARD_CACHE.get("at") or 0)<MNA_DASHBOARD_CACHE_SECONDS:
   return jsonify(party_scoped_dashboard_payload(with_current_registered_metadata(cached),party_code))
- payload=_build_mna_dashboard_payload()
+ try:
+  payload=_build_mna_dashboard_payload()
+ except Exception:
+  return jsonify({"error":"UDA certified closing results are temporarily unavailable."}),503
  with _MNA_DASHBOARD_CACHE_LOCK:
   _MNA_DASHBOARD_CACHE["payload"]=payload
   _MNA_DASHBOARD_CACHE["at"]=time.time()
@@ -6023,10 +6026,10 @@ def api_dashboard_mna():
 def _build_mca_dashboard_payload():
  """Aggregate anonymous MCA votes and retain each candidate's registered ward."""
  try:
-  persistent=persistent_mca_dashboard_snapshot()
- except Exception as exc:
-  app.logger.warning("Persistent MCA dashboard snapshot unavailable; using local fallback: %s",exc)
-  persistent=None
+  persistent=_certified_dashboard_snapshot("mca",required=True)
+ except Exception:
+  app.logger.exception("UDA certified closing results unavailable")
+  raise
 
  if persistent is not None:
   rows,lock_rows=persistent
@@ -6099,7 +6102,7 @@ def _build_mca_dashboard_payload():
  for item in streams.values():names.update(item.get("candidate_names",{}))
  event_geo={cid:{"county":candidate_counties.get(cid,""),"constituency":candidate_constituencies.get(cid,""),"ward":candidate_wards.get(cid,"")} for cid in set(names) | set(candidate_totals)}
  candidates=dashboard_candidate_catalog("mca",candidate_totals,names,event_geo)
- return {"source":"training_simulation","simulation_only":True,"election":"mca",**dashboard_registered_metadata(),"candidates":candidates,"streams":list(streams.values()),"totals":{"registered_voters":authoritative_registered_total(),"candidate_selections":sum(candidate_totals.values()),"skipped":0,"participants":participants_total}}
+ return {"source":"uda_certified_closing_reports","simulation_only":True,"election":"mca",**dashboard_registered_metadata(),"candidates":candidates,"streams":list(streams.values()),"totals":{"registered_voters":authoritative_registered_total(),"candidate_selections":sum(candidate_totals.values()),"skipped":0,"participants":participants_total}}
 
 
 @app.get("/api/dashboard/mca")
@@ -6109,7 +6112,10 @@ def api_dashboard_mca():
  if not dashboard_api_authorized():return jsonify({"error":"Unauthorized"}),401
  party_code=requested_dashboard_party_code();now_ts=time.time();cached=_MCA_DASHBOARD_CACHE.get("payload")
  if cached is not None and now_ts-float(_MCA_DASHBOARD_CACHE.get("at") or 0)<MCA_DASHBOARD_CACHE_SECONDS:return jsonify(party_scoped_dashboard_payload(with_current_registered_metadata(cached),party_code))
- payload=_build_mca_dashboard_payload()
+ try:
+  payload=_build_mca_dashboard_payload()
+ except Exception:
+  return jsonify({"error":"UDA certified closing results are temporarily unavailable."}),503
  with _MCA_DASHBOARD_CACHE_LOCK:
   _MCA_DASHBOARD_CACHE["payload"]=payload;_MCA_DASHBOARD_CACHE["at"]=time.time()
  return jsonify(party_scoped_dashboard_payload(payload,party_code))
