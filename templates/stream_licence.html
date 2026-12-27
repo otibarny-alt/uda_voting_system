@@ -36,6 +36,7 @@
 </head>
 <body>
 <main>
+  <img class="uda-service-logo" src="{{ url_for('static', filename='uda-terminal-logo.webp') }}" alt="United Democratic Alliance" style="display:block;width:clamp(3.5rem,12vw,6rem);height:auto;max-width:100%;margin:0 auto 1rem;object-fit:contain">
   <h1>{% if page == 'purchase' %}Terminals License{% elif page == 'bulk' %}Buy terminal licences in bulk{% elif page == 'invite' %}Create stream checkout link{% elif page == 'claim' %}Retrieve terminal credentials{% else %}Terminal licence checkout{% endif %}</h1>
   {% if mode == 'sandbox' %}<p class="notice">M-PESA sandbox. This checkout issues sample credentials only.</p>{% endif %}
   {% if row is defined %}<h2>{{ row.stream }}</h2>
