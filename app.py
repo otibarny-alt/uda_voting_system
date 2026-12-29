@@ -7928,14 +7928,15 @@ def _ballot_candidate_photo(url):
  return RLImage(BytesIO(cached),width=22*mm,height=26*mm,kind="proportional")
 
 def _draw_emergency_ballot_watermark(canvas,doc):
- """Tile a faint ODM logo behind the content on every generated ballot page."""
+ """Tile a faint party logo behind the content on each ballot page."""
  page_width,page_height=canvas._pagesize
  canvas.saveState()
  try:
   canvas.setFillColor(colors.HexColor("#fff7ed"))
   canvas.rect(0,0,page_width,page_height,stroke=0,fill=1)
   from reportlab.lib.utils import ImageReader
-  logo=ImageReader(os.path.join(app.root_path,"static","odm-ballot-watermark.webp"))
+  filename="uda-paper-ballot-logo.webp" if active_party_brand()["code"]=="UDA" else "odm-ballot-watermark.webp"
+  logo=ImageReader(os.path.join(app.root_path,"static",filename))
   canvas.setFillAlpha(0.12)
   size=24*mm
   for column in range(4):
@@ -8009,7 +8010,7 @@ def _emergency_ballot_sections(geo,requested):
   canvas.setLineWidth(0.65)
   canvas.rect(4*mm,4*mm,page_width-8*mm,page_height-8*mm,stroke=1,fill=0)
   canvas.setFont("Helvetica-Bold",5.8)
-  canvas.drawCentredString(page_width/2,4.9*mm,"ODM - OFFICIAL NOMINATION BALLOT")
+  canvas.drawCentredString(page_width/2,4.9*mm,f'{active_party_brand()["code"]} - OFFICIAL NOMINATION BALLOT')
  finally:
   canvas.restoreState()
 
@@ -8033,6 +8034,7 @@ def admin_emergency_ballots():
                         positions=[("all","All positions")]+[(key,title) for key,title,_ in ELECTIONS],
                         requested_position=requested,copies=copies,preview_requested=preview_requested,
                         preview_sections=preview_sections,preview_geo=preview_geo,preview_error=preview_error,
+                        uda_paper_ballot=active_party_brand()["code"]=="UDA",
                         candidate_portal_base_url=CANDIDATE_PORTAL_BASE_URL)
 
 @app.get("/admin/emergency-ballot-banner-v23-209.png")
@@ -8064,7 +8066,9 @@ def download_emergency_ballots_pdf():
   name_style=ParagraphStyle("CandidateName",parent=styles["Normal"],fontSize=9,leading=10.5,fontName="Helvetica-Bold")
   # Versioned filename forces Render/browser caches to load the current NECC
   # ballot banner instead of retaining the earlier 20th-anniversary artwork.
-  logo_path=os.path.join(app.root_path,"static","odm_2027_nominations_ballot_banner_ecc_v2.png")
+  party_code=active_party_brand()["code"]
+  logo_filename="uda-paper-ballot-logo.webp" if party_code=="UDA" else "odm_2027_nominations_ballot_banner_ecc_v2.png"
+  logo_path=os.path.join(app.root_path,"static",logo_filename)
   for copy_number in range(1,copies+1):
    for section in sections:
     position,title=section["key"],section["title"]
@@ -8072,7 +8076,7 @@ def download_emergency_ballots_pdf():
     page_output=BytesIO()
     doc=SimpleDocTemplate(page_output,pagesize=(A5[0],page_height),leftMargin=8*mm,rightMargin=8*mm,
                           topMargin=7*mm,bottomMargin=7*mm,
-                          title="ODM Emergency Paper Ballot")
+                          title=f"{party_code} Emergency Paper Ballot")
     story=[]
     if os.path.isfile(logo_path):story.append(RLImage(logo_path,width=126*mm,height=26.1*mm,kind="proportional"))
     story.append(Paragraph(str(escape(section["ballot_title"])),title_style))
