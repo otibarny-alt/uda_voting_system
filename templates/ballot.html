@@ -1,4 +1,11 @@
 <!doctype html><link rel=stylesheet href=/static/style.css><script src="/static/terminal_lease.js" defer></script><meta name=viewport content='width=device-width,initial-scale=1'>
+<style>
+.candidate-profile-card .governor-ticket{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+.governor-ticket-person{min-width:0;text-align:center}
+.candidate-profile-card .governor-ticket .candidate-photo-wrap{width:100%;min-width:0;max-width:150px;height:auto;aspect-ratio:4/5;margin-inline:auto}
+.candidate-profile-card .governor-ticket .candidate-name{font-size:clamp(.85rem,1.5vw,1.05rem);overflow-wrap:anywhere}
+.governor-ticket small{display:block;margin-top:4px}
+</style>
 <body class="voting-terminal-screen"><header><b>{{e.title}} — Training Ballot</b><span>Ballot {{step+1}} of {{total}}</span></header>
 <div class=demo>TRAINING / SIMULATION ONLY — not an official ballot.</div>
 <div class=wrap>
@@ -22,10 +29,24 @@
 <div class="candidate-profile-card">
  <input id="c{{loop.index}}" type=radio name=candidate required value="{{c.candidate_id}}" {% if selected==c.candidate_id %}checked{% endif %}>
  <label for="c{{loop.index}}">
+  {% if e.key == 'governor' and c.running_mate %}
+  <div class="governor-ticket">
+   {% for person, role in [(c, 'Governor'), (c.running_mate, 'Deputy Governor')] %}
+   <div class="governor-ticket-person">
+    <div class="candidate-photo-wrap">
+     {% if person.photo_url %}<img src="{{person.photo_url}}" alt="{{person.name}}">{% else %}<div class="candidate-no-photo">No photo</div>{% endif %}
+    </div>
+    <div class="candidate-name">{{person.name}}</div>
+    <small>{{role}}</small>
+   </div>
+   {% endfor %}
+  </div>
+  {% else %}
   <div class="candidate-photo-wrap">
    {% if c.photo_url %}<img src="{{c.photo_url}}" alt="{{c.name}}">{% else %}<div class="candidate-no-photo">No photo</div>{% endif %}
   </div>
   <div class="candidate-name">{{c.name}}</div>
+  {% endif %}
  </label>
 </div>
 {% endfor %}
