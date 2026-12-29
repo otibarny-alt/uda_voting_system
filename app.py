@@ -7964,6 +7964,13 @@ PAPER_BALLOT_TITLES = {
  "mca": "MCA / KURA YA MCA",
 }
 
+UDA_PAPER_BALLOT_ENGLISH_TITLES = {
+    "governor": "GOVERNORS' BALLOT",
+    "senator": "SENATORS' BALLOT",
+    "woman_rep": "WOMEN REPS' BALLOT",
+    "mna": "MNAS' BALLOT",
+    "mca": "MCAS' BALLOT",
+}
 
 def _emergency_ballot_sections(geo,requested):
  """Return the exact approved ballot sections shared by preview and PDF."""
@@ -7988,7 +7995,12 @@ def _emergency_ballot_sections(geo,requested):
   # Do not remove the sole candidate from the voting catalogue.  This rule is
   # deliberately confined to paper-ballot generation.
   if len(candidates)>=2:
-   sections.append({"key":key,"title":title,"ballot_title":PAPER_BALLOT_TITLES.get(key,title.upper()),"candidates":candidates,
+   ballot_title = PAPER_BALLOT_TITLES.get(key, title.upper())
+   uda_english = UDA_PAPER_BALLOT_ENGLISH_TITLES.get(key)
+   if uda_english and active_party_brand()["code"] == "UDA":
+    _, separator, swahili = ballot_title.partition(" / ")
+    ballot_title = uda_english + separator + swahili
+   sections.append({"key":key,"title":title,"ballot_title":ballot_title,"candidates":candidates,
                     "preview_min_height_mm":_paper_ballot_height_mm(candidates)})
   elif len(candidates)==1 and requested==key:
    raise ValueError(
@@ -11506,3 +11518,4 @@ def admin_system_usage():
 
 
 if __name__=="__main__": app.run(host="0.0.0.0",port=int(os.getenv("PORT","5000")))
+
