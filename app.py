@@ -7932,7 +7932,7 @@ def _draw_emergency_ballot_watermark(canvas,doc):
  page_width,page_height=canvas._pagesize
  canvas.saveState()
  try:
-  canvas.setFillColor(colors.HexColor("#fff7ed"))
+  canvas.setFillColor(colors.HexColor("#fffde9" if active_party_brand()["code"]=="UDA" else "#fff7ed"))
   canvas.rect(0,0,page_width,page_height,stroke=0,fill=1)
   from reportlab.lib.utils import ImageReader
   filename="uda-paper-ballot-logo.webp" if active_party_brand()["code"]=="UDA" else "odm-ballot-watermark.webp"
@@ -8072,13 +8072,13 @@ def download_emergency_ballots_pdf():
   sections=_emergency_ballot_sections(geo,requested)
   output=BytesIO();writer=PdfWriter()
   styles=getSampleStyleSheet()
+  party_code=active_party_brand()["code"]
   title_style=ParagraphStyle("BallotTitle",parent=styles["Title"],fontSize=15,leading=17,
-                             textColor=colors.HexColor("#ef7d00"),spaceAfter=3*mm)
+                             textColor=colors.HexColor("#185337" if party_code=="UDA" else "#ef7d00"),spaceAfter=3*mm)
   small=ParagraphStyle("BallotSmall",parent=styles["Normal"],fontSize=7.5,leading=9)
   name_style=ParagraphStyle("CandidateName",parent=styles["Normal"],fontSize=9,leading=10.5,fontName="Helvetica-Bold")
   # Versioned filename forces Render/browser caches to load the current NECC
   # ballot banner instead of retaining the earlier 20th-anniversary artwork.
-  party_code=active_party_brand()["code"]
   logo_filename="uda-paper-ballot-logo.webp" if party_code=="UDA" else "odm_2027_nominations_ballot_banner_ecc_v2.png"
   logo_path=os.path.join(app.root_path,"static",logo_filename)
   for copy_number in range(1,copies+1):
@@ -8101,7 +8101,7 @@ def download_emergency_ballots_pdf():
              [Paragraph("Ballot reference",small),Paragraph(str(escape(f"{station_ref}-{position.upper()}-{copy_number:03d}")),small)]]
     detail_table=Table(details,colWidths=[32*mm,94*mm])
     detail_table.setStyle(TableStyle([("GRID",(0,0),(-1,-1),0.45,colors.grey),
-                                      ("BACKGROUND",(0,0),(0,-1),colors.HexColor("#fff1d6")),
+                                      ("BACKGROUND",(0,0),(0,-1),colors.HexColor("#eaf3db" if party_code=="UDA" else "#fff1d6")),
                                       ("VALIGN",(0,0),(-1,-1),"MIDDLE"),
                                       ("LEFTPADDING",(0,0),(-1,-1),3),("RIGHTPADDING",(0,0),(-1,-1),3)]))
     story.extend([Spacer(1,2*mm),detail_table,Spacer(1,3*mm),

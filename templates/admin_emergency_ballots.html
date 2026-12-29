@@ -10,6 +10,11 @@
 .paper-ticket-person{min-width:0;text-align:center;overflow-wrap:anywhere}
 .paper-ticket-person img{width:min(100%,83px)}
 .candidate-ticket .vote-box{min-width:0;font-size:14px}
+{% if uda_paper_ballot %}
+.paper-preview{background:#fffde9;border-color:#789852}
+.paper-preview h3{color:#185337}
+.preview-details th{background:#eaf3db}
+{% endif %}
 </style>
 </head>
 <body>
