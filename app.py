@@ -1053,7 +1053,7 @@ def dashboard_candidate_catalog(election,candidate_totals,event_names=None,event
   for geo in catalogue_geographies:
    key=(party_code,)+tuple(norm_key(geo.get(field,"")) for field in ("county","constituency","ward"))
    cached=_CANDIDATE_CATALOG_CACHE.get(key)
-   if not cached or time.monotonic()-cached[0]>=_CANDIDATE_CATALOG_CACHE_SECONDS:
+   if not cached or time.monotonic()-cached[0]>=CANDIDATE_CATALOG_CACHE_SECONDS:
     to_refresh.append(geo)
    catalog=cached[1] if cached else {}
    for cand in catalog.get(election,[]):
