@@ -1,25 +1,16 @@
+{% from 'ballot_titles.html' import vote_titles %}
 <!doctype html><link rel=stylesheet href=/static/style.css><script src="/static/terminal_lease.js" defer></script><meta name=viewport content='width=device-width,initial-scale=1'>
 <style>
 .candidate-profile-card .governor-ticket{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
 .governor-ticket-person{min-width:0;text-align:center}
 .candidate-profile-card .governor-ticket .candidate-photo-wrap{width:100%;min-width:0;max-width:150px;height:auto;aspect-ratio:4/5;margin-inline:auto}
 .candidate-profile-card .governor-ticket .candidate-name{font-size:clamp(.85rem,1.5vw,1.05rem);overflow-wrap:anywhere}
-.governor-ticket small{display:block;margin-top:4px}
 </style>
-<body class="voting-terminal-screen"><header><b>{{e.title}} — Training Ballot</b><span>Ballot {{step+1}} of {{total}}</span></header>
+<body class="voting-terminal-screen"><header><b>{{ vote_titles.get(e.key, e.title) }} — Training Ballot</b><span>Ballot {{step+1}} of {{total}}</span></header>
 <div class=demo>TRAINING / SIMULATION ONLY — not an official ballot.</div>
 <div class=wrap>
-<div class="odm-screen-header project-screen-brand">
- <img src="/static/odm_screen_header.png" alt="Orange Democratic Movement" class="odm-screen-header-image">
-</div>
+<img src="{{ url_for('static', filename='uda-logo.webp') }}" alt="UDA logo" style="display:block;width:82px;height:auto;margin:12px auto">
 <div class=card>
-{% set vote_titles = {
-  'governor': 'Governor Vote',
-  'senator': 'Senator Vote',
-  'woman_rep': 'Women Rep Vote',
-  'mna': 'MP Vote',
-  'mca': 'MCA Vote'
-} %}
 <h2 class="ballot-vote-title ballot-vote-title-{{e.key}}">{{ vote_titles.get(e.key, e.title ~ ' Vote') }}</h2>
 {% if error %}<div class=vote-error>{{error}}</div>{% endif %}
 <div id=selection_status class=muted aria-live=polite>Select one candidate to continue.</div>

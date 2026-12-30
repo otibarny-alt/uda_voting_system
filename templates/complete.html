@@ -5,9 +5,7 @@
 {% else %}
 <span class="header-tally-locked">Stream controls temporarily unavailable</span>
 {% endif %}</header><div class=demo>TRAINING / SIMULATION ONLY — no official vote was cast.</div><div class=wrap>
-<div class="odm-screen-header project-screen-brand">
- <img src="/static/odm_screen_header.png" alt="Orange Democratic Movement" class="odm-screen-header-image">
-</div>
+<img src="{{ url_for('static', filename='uda-logo.webp') }}" alt="UDA logo" style="display:block;width:82px;height:auto;margin:12px auto">
 <div class=card><h2>Five nomination selections saved</h2><p>{{geo.poll_station}} · {{geo.stream}}</p>
  <div class="complete-next-voter-row">
   <a id="complete-next-voter" class="complete-next-voter-btn" href="{{ url_for('next_voter') }}">Next Voter</a>

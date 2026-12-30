@@ -12,6 +12,7 @@
 
 <div class=wrap>
  <div class=card>
+  <img src="{{ url_for('static', filename='uda-logo.webp') }}" alt="UDA logo" style="display:block;width:82px;height:auto;margin:12px auto">
   <div class="odm-verification-ribbon voting-terminal-ribbon">
    {% if party_brand is not defined or party_brand.code == 'ODM' %}
    <img class="voting-terminal-ribbon-logo voting-terminal-ribbon-odm" src="{{ url_for('static', filename='voting_terminal_odm_logo.webp') }}" alt="Orange Democratic Movement" width="750" height="750">
@@ -54,7 +55,12 @@
     </div>
     <div class="stream-lock-status">Voting stream locked — pre-opening completed</div>
     <div class="voting-close-access">
+     {% if manual_stream_close_available is not defined or manual_stream_close_available %}
      <a href="/stream-control#close-stream-control">Close Voting Stream &amp; Generate Tallies</a>
+     {% else %}
+     <button type="button" class="close-stream-btn close-stream-btn-disabled" disabled>Close Voting Stream &amp; Generate Tallies</button>
+     <p>Available from {{ manual_stream_close_label | default('08:00 Kenya time') }}. Reload at or after that time.</p>
+     {% endif %}
     </div>
    </div>
 

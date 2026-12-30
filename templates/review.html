@@ -1,9 +1,8 @@
+{% from 'ballot_titles.html' import vote_titles %}
 <!doctype html><link rel=stylesheet href=/static/style.css><script src="/static/terminal_lease.js" defer></script><meta name=viewport content='width=device-width,initial-scale=1'>
 <header><b>Review your nomination choices</b></header><div class=demo>TRAINING / SIMULATION ONLY.</div>
 <div class=wrap>
-<div class="odm-screen-header project-screen-brand">
- <img src="/static/odm_screen_header.png" alt="Orange Democratic Movement" class="odm-screen-header-image">
-</div>
+<img src="{{ url_for('static', filename='uda-logo.webp') }}" alt="UDA logo" style="display:block;width:82px;height:auto;margin:12px auto">
 <div class=card><h2>Review</h2>
 {% if error %}<div class="error"><b>{{ error }}</b></div>{% endif %}
 <div class="voter-confirm">
@@ -18,7 +17,7 @@
 {% for e in elections %}
 {% set picked=choices.get(e.key) %}
 <div class="review-candidate-card">
-  <div class="review-election">{{e.title}}</div>
+  <div class="review-election">{{ vote_titles.get(e.key, e.title) }}</div>
   <div class="review-photo">
     {% if picked.photo_url %}
       <img src="{{picked.photo_url}}" alt="Photo of {{picked.name}}">
