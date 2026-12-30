@@ -6894,6 +6894,8 @@ def deposit_report():
 
 @app.route("/report-repository/admin-login", methods=["GET","POST"])
 def repository_admin_login():
+ # Track authenticated admin usage on the destination page, without blocking login.
+ g.pop("usage_session_before",None)
  error=""
  if request.method=="POST":
   username=(request.form.get("username") or "").strip()
