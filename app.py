@@ -1053,7 +1053,7 @@ def dashboard_candidate_catalog(election,candidate_totals,event_names=None,event
   for geo in catalogue_geographies:
    key=(party_code,)+tuple(norm_key(geo.get(field,"")) for field in ("county","constituency","ward"))
    cached=_CANDIDATE_CATALOG_CACHE.get(key)
-   if not cached or time.monotonic()-cached[0]>=CANDIDATE_CATALOG_CACHE_SECONDS:
+   if not cached or time.monotonic()-cached[0]>=_CANDIDATE_CATALOG_CACHE_SECONDS:
     to_refresh.append(geo)
    catalog=cached[1] if cached else {}
    for cand in catalog.get(election,[]):
@@ -2839,8 +2839,31 @@ def lookup_member_by_serial(serial_no):
  return _master_member_submission(dict(row,serial_no=row["uda_serial"]))
 
 
+class AmbiguousVoterReference(ValueError):
+ pass
+
+
 def lookup_member_for_verification(reference):
- return lookup_member_by_serial(reference)
+ reference=reference.strip().upper()
+ if reference.startswith("ID:"):
+  national_id=reference[3:].strip()
+  if not re.fullmatch(r"[0-9]{7,8}",national_id):
+   return None
+  row=lookup_uda_voter(master_register,national_id=national_id)
+ elif re.fullmatch(r"[0-9]{1,10}",reference):
+  serial_row=lookup_uda_voter(master_register,serial_no="UDA-V-"+reference.zfill(10))
+  id_row=(lookup_uda_voter(master_register,national_id=reference)
+          if len(reference) in (7,8) else None)
+  if id_row and serial_row and id_row["national_id"]!=serial_row["national_id"]:
+   raise AmbiguousVoterReference(
+    "These digits match two voter records. Enter the full UDA-V serial, or enter ID: followed by the National ID."
+   )
+  row=id_row or serial_row
+ else:
+  return lookup_member_by_serial(reference)
+ if row is None:
+  return None
+ return _master_member_submission(dict(row,serial_no=row["uda_serial"]))
 
 
 def member_view(row):
@@ -4384,6 +4407,8 @@ def start():
 
  try:
   row=lookup_member_for_verification(serial_no)
+ except AmbiguousVoterReference as e:
+  return render_template("voting_terminal_ribbon.html",stream_ready=True,stream_row=ss,error=str(e))
  except Exception as e:
   return render_template("voting_terminal_ribbon.html",error=f"Unable to verify voter from the membership lookup sources: {e}")
  if not row:
@@ -6894,8 +6919,6 @@ def deposit_report():
 
 @app.route("/report-repository/admin-login", methods=["GET","POST"])
 def repository_admin_login():
- # Track authenticated admin usage on the destination page, without blocking login.
- g.pop("usage_session_before",None)
  error=""
  if request.method=="POST":
   username=(request.form.get("username") or "").strip()
