@@ -9,7 +9,7 @@
   const fullSelection = note.dataset.fullSelection === "true";
   const summaryNote = document.getElementById("full-summary-note");
   const ids = [...new Set(rows.map(row => row.id).filter(Boolean))];
-  const refreshInterval = 2000;
+  const refreshInterval = 1000;
   let statusTimer;
   let statusInFlight = false;
   let sessionExpired = false;
@@ -58,9 +58,9 @@
         note.textContent = "Sign in again to resume live voting updates.";
         return;
       }
-      if (!response.ok) throw new Error("Voting status unavailable");
+      if (!response.ok) throw new Error("HTTP " + response.status);
       const data = await response.json();
-      if (!data.ok) throw new Error("Voting status unavailable");
+      if (!data.ok || !data.statuses) throw new Error("Unexpected status response");
       for (const {cell, id, method} of rows) {
         const status = data.statuses[id];
         if (status !== "Voted" && status !== "Not Voted") continue;
@@ -74,10 +74,11 @@
       }
       updateCounts();
       failures = 0;
-      note.textContent = "Live voting status is on.";
-    } catch {
+      note.textContent = "Live voting status checked at " + new Date().toLocaleTimeString() + ".";
+    } catch (error) {
       failures++;
-      note.textContent = "Live voting status interrupted. Retrying automatically.";
+      const reason = error.name === "AbortError" ? "request timed out" : error.message;
+      note.textContent = "Live voting status interrupted (" + reason + "). Retrying automatically.";
     } finally {
       clearTimeout(timeout);
       statusInFlight = false;
