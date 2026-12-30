@@ -1,4 +1,11 @@
-{% from 'ballot_titles.html' import vote_titles %}
+{% set vote_titles = {
+ 'president': 'President Vote / Kura ya Rais',
+ 'governor': 'Governor Vote / Kura ya Gavana',
+ 'senator': 'Senator Vote / Kura ya Seneta',
+ 'woman_rep': 'Women Rep Vote / Kura ya Mwakilishi ya Wamama',
+ 'mna': 'MNA Vote / Kura ya Mbunge',
+ 'mca': 'MCA Vote / Kura ya MCA'
+} %}
 <!doctype html><link rel=stylesheet href=/static/style.css><script src="/static/terminal_lease.js" defer></script><meta name=viewport content='width=device-width,initial-scale=1'>
 <style>
 .candidate-profile-card .governor-ticket{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
@@ -45,7 +52,7 @@
 
 <div class="actions ballot-save-actions">
  {% if step>0 %}<a class='btn secondary' href='/ballot/{{step-1}}'>Back</a>{% else %}<span></span>{% endif %}
- <button type="submit" name="action" value="choose" class="ballot-save-button">SAVE SELECTED CANDIDATE & CONTINUE</button>
+ <button type="submit" name="action" value="choose" class="ballot-save-button">ELECT/CHAGUA</button>
 </div>
 </form>
 </div></div>
