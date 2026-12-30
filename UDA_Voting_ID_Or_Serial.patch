@@ -1,0 +1,47 @@
+diff --git a/app.py b/app.py
+index a230edd..77c848a 100644
+--- a/app.py
++++ b/app.py
+@@ -2839,8 +2839,32 @@ def lookup_member_by_serial(serial_no):
+  return _master_member_submission(dict(row,serial_no=row["uda_serial"]))
+ 
+ 
++class AmbiguousVoterReference(ValueError):
++ pass
++
++
+ def lookup_member_for_verification(reference):
+- return lookup_member_by_serial(reference)
++ reference=reference.strip().upper()
++ if reference.startswith("ID:"):
++  national_id=reference[3:].strip()
++  if not re.fullmatch(r"[0-9]{7,8}",national_id):
++   return None
++  row=lookup_uda_voter(master_register,national_id=national_id)
++ elif re.fullmatch(r"[0-9]{1,10}",reference):
++  serial="UDA-V-"+reference.zfill(10)
++  serial_row=lookup_uda_voter(master_register,serial_no=serial)
++  id_row=(lookup_uda_voter(master_register,national_id=reference)
++          if len(reference) in (7,8) else None)
++  if id_row and serial_row and id_row["national_id"]!=serial_row["national_id"]:
++   raise AmbiguousVoterReference(
++    "These digits match two voter records. Enter the full UDA-V serial, or enter ID: followed by the National ID."
++   )
++  row=id_row or serial_row
++ else:
++  return lookup_member_by_serial(reference)
++ if row is None:
++  return None
++ return _master_member_submission(dict(row,serial_no=row["uda_serial"]))
+ 
+ 
+ def member_view(row):
+@@ -4384,6 +4408,8 @@ def start():
+ 
+  try:
+   row=lookup_member_for_verification(serial_no)
++ except AmbiguousVoterReference as e:
++  return render_template("voting_terminal_ribbon.html",stream_ready=True,stream_row=ss,error=str(e))
+  except Exception as e:
+   return render_template("voting_terminal_ribbon.html",error=f"Unable to verify voter from the membership lookup sources: {e}")
+  if not row:
