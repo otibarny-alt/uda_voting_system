@@ -5255,7 +5255,45 @@ def dashboard_vote_methods(payload):
 _DASHBOARD_ROSTERS={}
 
 
+_DASHBOARD_ROSTER_REFRESH_LOCK = threading.Lock()
+_DASHBOARD_ROSTER_REFRESHING = set()
+
+
 def dashboard_ballot_roster(party_code,election):
+ """Return cached roster details and refresh them off the results request."""
+ if not CANDIDATE_PORTAL_BASE_URL or not CANDIDATE_ELIGIBILITY_TOKEN or not election:
+  return []
+ key=("dashboard-roster",party_code,election)
+ expires,rows=_DASHBOARD_ROSTERS.get(key,(0,[]))
+ if time.monotonic()<expires:
+  return rows
+
+ with _DASHBOARD_ROSTER_REFRESH_LOCK:
+  expires,rows=_DASHBOARD_ROSTERS.get(key,(0,[]))
+  if time.monotonic()<expires or key in _DASHBOARD_ROSTER_REFRESHING:
+   return rows
+  _DASHBOARD_ROSTER_REFRESHING.add(key)
+
+ def refresh():
+  try:
+   _refresh_dashboard_ballot_roster(party_code,election)
+  except Exception:
+   app.logger.exception("Dashboard roster refresh failed")
+   _DASHBOARD_ROSTERS[key]=(time.monotonic()+30,rows)
+  finally:
+   with _DASHBOARD_ROSTER_REFRESH_LOCK:
+    _DASHBOARD_ROSTER_REFRESHING.discard(key)
+
+ try:
+  threading.Thread(target=refresh,daemon=True).start()
+ except RuntimeError:
+  with _DASHBOARD_ROSTER_REFRESH_LOCK:
+   _DASHBOARD_ROSTER_REFRESHING.discard(key)
+  app.logger.exception("Could not start dashboard roster refresh")
+ return rows
+
+
+def _refresh_dashboard_ballot_roster(party_code,election):
  if not CANDIDATE_PORTAL_BASE_URL or not CANDIDATE_ELIGIBILITY_TOKEN or not election:
   return []
  key=("dashboard-roster",party_code,election)
