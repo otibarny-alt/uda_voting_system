@@ -1,0 +1,50 @@
+diff --git a/app.py b/app.py
+index 863b5f6..02e5a53 100644
+--- a/app.py
++++ b/app.py
+@@ -11425,6 +11425,7 @@ def inject_report_branding():
+  return {
+   "report_header_image_url":REPORT_HEADER_IMAGE_URL,
+   "terminal_lock": lock,
++  "manual_stream_close_available": official_close_reached(),
+   "terminal_lock_vote_count": vote_count,
+   "stream_ready": ready,
+   "stream_row": row or closed_row,
+diff --git a/templates/verify.html b/templates/verify.html
+index 03a85ba..ce30b9a 100644
+--- a/templates/verify.html
++++ b/templates/verify.html
+@@ -42,7 +42,14 @@
+     </div>
+     <div class="stream-lock-status">Voting stream locked — pre-opening completed</div>
+     <div class="voting-close-access">
++     {% if manual_stream_close_available %}
+      <a href="/stream-control#close-stream-control">Close Voting Stream &amp; Generate Tallies</a>
++     {% else %}
++     <button type="button" class="close-stream-btn close-stream-btn-disabled" disabled>
++      Close Voting Stream &amp; Generate Tallies
++     </button>
++     <p>Available from 8:00 a.m. Kenya time. Reload the page at 8:00 a.m.</p>
++     {% endif %}
+     </div>
+    </div>
+ 
+diff --git a/templates/voting_terminal_ribbon.html b/templates/voting_terminal_ribbon.html
+index 2c1b7ae..64b2307 100644
+--- a/templates/voting_terminal_ribbon.html
++++ b/templates/voting_terminal_ribbon.html
+@@ -54,7 +54,14 @@
+     </div>
+     <div class="stream-lock-status">Voting stream locked — pre-opening completed</div>
+     <div class="voting-close-access">
++     {% if manual_stream_close_available %}
+      <a href="/stream-control#close-stream-control">Close Voting Stream &amp; Generate Tallies</a>
++     {% else %}
++     <button type="button" class="close-stream-btn close-stream-btn-disabled" disabled>
++      Close Voting Stream &amp; Generate Tallies
++     </button>
++     <p>Available from 8:00 a.m. Kenya time. Reload the page at 8:00 a.m.</p>
++     {% endif %}
+     </div>
+    </div>
+ 
